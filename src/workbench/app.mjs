@@ -13,6 +13,7 @@ import { reviewPassDialog } from "./review-pass.mjs";
 import { stringInspector } from "./inspector.mjs";
 import { makeCaseLink, readCase } from "./case-link.mjs";
 import { configureDialog } from "./widgets.mjs";
+import { mountGroupApproval } from "./group-approval.mjs";
 
 const byId = (id) => document.getElementById(id);
 const localePicker = byId("locale");
@@ -112,6 +113,7 @@ function proof() {
     preview.replaceChildren();
     byId("measurements").replaceChildren();
     byId("preview-mode").textContent = "Enter a non-negative whole photo count.";
+    groupApproval.refresh();
     return;
   }
   const scene = makeScene({ screen: screenPicker.value, viewport: byId("viewport").value, profile: byId("profile").value, count });
@@ -122,6 +124,7 @@ function proof() {
   byId("preview-mode").textContent = imported ? "Rendering the imported " + imported.locale + " catalog." :
     issues.length ? "Invalid draft excluded from proof. Showing approved or source text." : "Proof includes the current draft.";
   updateMeasurements();
+  groupApproval.refresh();
 }
 
 new MutationObserver(() => {
@@ -150,11 +153,34 @@ async function act(fn) {
   }
 }
 
+const groupApproval = mountGroupApproval({
+  getState: () => state,
+  activeKey: key,
+  locale,
+  screen,
+  settings: () => ({
+    viewport: byId("viewport").value,
+    profile: byId("profile").value,
+  }),
+  editorForms: currentForms,
+  onApproved: (data) => {
+    state = data.state;
+    fillMessagePicker();
+    proof();
+    byId("notice").textContent = "Approved " + data.keys.length + " messages on this card as one group.";
+  },
+  onError: (message) => {
+    byId("notice").textContent = message;
+  },
+});
+byId("group-approval-slot").append(groupApproval.panel, groupApproval.canvas);
+
 async function reload() {
   state = await api("/api/workspace");
   fillMessagePicker();
   openRow();
   byId("notice").textContent = "Workspace revision " + state.revision;
+  groupApproval.refresh();
 }
 
 async function write(action) {

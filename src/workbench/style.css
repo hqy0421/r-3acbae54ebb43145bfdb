@@ -47,6 +47,28 @@ caption { text-align: start; font-weight: 650; }
 th, td { text-align: start; padding: .45rem .32rem; border-bottom: 1px solid #e3dfe9; }
 tr[data-overflow=true] { background: #fff0ed; color: #821c28; }
 @media (max-width: 760px) { .columns { grid-template-columns: 1fr; } #progress { margin-inline-start: 0; } }
+.group-approval { margin-top: 1rem; padding: .9rem; border: 1px solid #d7d0e4; border-radius: 8px; background: #faf8ff; }
+.group-approval h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.group-intro { margin: 0 0 .7rem; color: #524d60; font-size: .86rem; }
+.group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.group-list li { border: 1px solid #e0dbee; border-radius: 6px; padding: .55rem .65rem; background: #fff; }
+.group-list li[data-blocked="true"] { border-color: #d98b8f; background: #fff5f3; }
+.group-item-head { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: baseline; }
+.group-item-head span { color: #6a6478; font-size: .8rem; font-weight: 600; }
+.group-item-issues { display: grid; gap: .25rem; margin-top: .35rem; font-size: .83rem; overflow-wrap: anywhere; }
+.group-contract, .group-overflow { color: #8f202d; }
+.group-ok { color: #2c6a45; }
+.group-actions { margin-top: .7rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.group-status { margin: .55rem 0 0; font-size: .85rem; color: #524d60; }
+.group-status[data-error="true"] { color: #8f202d; }
+.group-measuring {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 600px;
+  visibility: hidden;
+  pointer-events: none;
+}
 .tool-bar {
   display: flex;
   flex-wrap: wrap;

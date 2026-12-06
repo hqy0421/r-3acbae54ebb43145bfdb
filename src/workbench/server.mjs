@@ -42,6 +42,9 @@ const assets = new Map(Object.entries({
   "/src/workbench/brief-comparison.mjs": ["./brief-comparison.mjs", "text/javascript"],
   "/src/release/suggestion-sheet.mjs": ["../release/suggestion-sheet.mjs", "text/javascript"],
   "/src/workbench/case-link.mjs": ["./case-link.mjs", "text/javascript"],
+  "/src/workbench/group-approval.mjs": ["./group-approval.mjs", "text/javascript"],
+  "/src/review/group-approval.mjs": ["../review/group-approval.mjs", "text/javascript"],
+  "/src/proof/group-proof.mjs": ["../proof/group-proof.mjs", "text/javascript"],
 }));
 
 function json(res, status, data, headers = {}) {
@@ -105,6 +108,15 @@ export function createWorkbench({ workspace = openWorkspace(), adapter = offline
         if (typeof input.key !== "string" || !hasMessage(input.key)) throw new ReviewError(400, "Unknown message key.");
         const report = await compareBriefs(input.locale, input.key, options => suggest(adapter, options), workspace.snapshot());
         return json(res, 200, report);
+      }
+      if (req.method === "POST" && url.pathname === "/api/approve-group") {
+        const data = await readBody(req);
+        checkTarget(data.locale);
+        if (!Array.isArray(data.items) || data.items.some(item =>
+          !isRecord(item) || typeof item.key !== "string" || !hasMessage(item.key))) {
+          throw new ReviewError(400, "Choose the card messages to approve.");
+        }
+        return json(res, 200, workspace.approveGroup(data));
       }
       if (req.method === "POST" && ["/api/suggest", "/api/save", "/api/approve"].includes(url.pathname)) {
         const data = await readBody(req);

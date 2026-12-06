@@ -48,16 +48,20 @@ export function openWorkspace(file = null) {
     state = next;
   }
 
-  function change({ key, locale, forms, revision }, approve) {
-    if (revision !== state.revision) {
-      throw new ReviewError(409, "Workspace changed. Reload the current translations before applying your edit.");
-    }
+  function validateForms(key, locale, forms) {
     const allowed = branchesFor(key, locale);
     if (!isRecord(forms) || Object.entries(forms).some(([branch, value]) =>
       !allowed.includes(branch) || typeof value !== "string" || value.length > 480)) {
       throw new ReviewError(422, "Expected a valid branch map with strings up to 480 characters.");
     }
-    const issues = inspectMessage(key, locale, forms);
+    return inspectMessage(key, locale, forms);
+  }
+
+  function change({ key, locale, forms, revision }, approve) {
+    if (revision !== state.revision) {
+      throw new ReviewError(409, "Workspace changed. Reload the current translations before applying your edit.");
+    }
+    const issues = validateForms(key, locale, forms);
     if (approve && issues.length) throw new ReviewError(422, "Resolve the message contract errors before approval.", issues);
     const next = structuredClone(state);
     const row = next.rows[locale][key];
@@ -68,9 +72,44 @@ export function openWorkspace(file = null) {
     return { state: snapshot(), issues };
   }
 
+  // Atomic group approval: validate every item first, then publish the whole
+  // group in one revision. A single failure blocks every approval in the group.
+  function approveGroup({ locale, items, revision }) {
+    if (revision !== state.revision) {
+      throw new ReviewError(409, "Workspace changed. Reload the current translations before applying your edit.");
+    }
+    if (!Array.isArray(items) || items.length === 0 || items.length > 40) {
+      throw new ReviewError(400, "Choose at least one message for the group approval.");
+    }
+    const keys = [];
+    const checked = new Map();
+    for (const item of items) {
+      if (!isRecord(item) || typeof item.key !== "string" || !Object.hasOwn(messages, item.key)) {
+        throw new ReviewError(400, "Unknown message key.");
+      }
+      if (checked.has(item.key)) throw new ReviewError(400, "Each message can appear only once in the group.");
+      const issues = validateForms(item.key, locale, item.forms);
+      if (issues.length) {
+        throw new ReviewError(422, "Resolve the message contract errors before approval.",
+          issues.map(issue => ({ key: item.key, ...issue })));
+      }
+      checked.set(item.key, item.forms);
+      keys.push(item.key);
+    }
+    const next = structuredClone(state);
+    next.revision += 1;
+    for (const [key, forms] of checked) {
+      const row = next.rows[locale][key];
+      row.draft = { ...forms };
+      row.approved = { forms: { ...forms }, revision: next.revision };
+    }
+    commit(next);
+    return { state: snapshot(), keys, revision: next.revision };
+  }
+
   function snapshot() {
     return structuredClone(state);
   }
 
-  return { snapshot, save: (payload) => change(payload, false), approve: (payload) => change(payload, true) };
+  return { snapshot, save: (payload) => change(payload, false), approve: (payload) => change(payload, true), approveGroup };
 }
